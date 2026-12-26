@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preload and afterload simulator</title>
+<meta name="claude:search" content="Interactive cardiac physiology simulation of preload, afterload and the Frank-Starling curve. A hanging muscle with weights, a beating left ventricle and a pressure-volume loop move together through stages a, b, c and d. Sliders change preload, afterload and contractility and show stroke volume and ejection fraction. White and coral page with crimson and blue drawings.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0b10);--ink:light-dark(#2a0a14,#ffeae5);--soft:light-dark(#6d4650,#d3a9ad);--field:light-dark(#ffd8cd,#43121d);--line:light-dark(#d9b9b3,#74404a);--red:light-dark(#c4122f,#ff6a78);--blue:light-dark(#1546c4,#8db0ff);--plum:light-dark(#4a1540,#e3a6dc);--on:light-dark(#fff,#1c0b10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:800;margin:20px 0 14px;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0 0 8px}p{margin:0;max-width:68ch}
+button{font:600 16px/1.25 Figtree,system-ui,sans-serif;min-height:44px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+svg{display:block;width:100%}svg text{font-family:Figtree,system-ui,sans-serif;font-weight:600;fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="w"><h1>Preload, afterload and the Frank-Starling curve</h1></div>
+<style>
+.field{background:var(--field);padding-block:16px}
+.stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+.stage figure{margin:0}.stage figcaption{font-weight:600}
+.stage .g{grid-column:1/-1}#mus,#hrt{height:clamp(270px,44vw,350px)}#gr{height:320px}
+@media(min-width:960px){.stage{grid-template-columns:3fr 3fr 5fr}.stage .g{grid-column:auto}#mus,#hrt,#gr{height:380px}}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.steps button{border-color:transparent;text-align:left}.steps b{display:block;font-weight:800;font-size:20px}
+.play{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}#play{min-width:92px;background:var(--red);color:var(--on);border-color:var(--red)}
+#cap{flex:1 1 280px;min-height:3em}
+@media(max-width:560px){.steps{gap:6px}.steps button{padding:8px 5px;font-size:13px}#cap{min-height:4.5em}}
+</style>
+<div class="field"><div class="w">
+<div class="stage">
+<figure><figcaption>Muscle strip</figcaption><svg id="mus" viewBox="62 0 176 390" role="img" aria-label="Hanging muscle lifting preload and afterload weights"></svg></figure>
+<figure><figcaption>Left ventricle</figcaption><svg id="hrt" viewBox="8 0 254 390" role="img" aria-label="Left ventricle filling and ejecting"></svg></figure>
+<figure class="g"><figcaption>Frank-Starling curve</figcaption><svg id="gr" role="img" aria-label="Ventricular pressure against volume with the loop a, b, c, d"></svg></figure>
+</div>
+<div class="steps" id="steps"></div>
+<div class="play"><button id="play">Pause</button><button id="slow" aria-pressed="false">Slow</button><p id="cap"></p></div>
+</div></div>
+<style>
+.lab{display:grid;gap:28px;padding-block:28px}
+@media(min-width:820px){.lab{grid-template-columns:1fr 1fr;gap:48px}}
+.s{margin-bottom:14px}.s label{display:flex;justify-content:space-between;gap:12px;font-weight:600}.s small{font-size:14px;color:var(--soft)}
+input[type=range]{width:100%;height:44px;margin:0;font-size:16px;accent-color:var(--k)}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.big{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.big div{line-height:1.2}.big b{display:block;font-size:44px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+.bar{display:flex;height:40px;margin:2px 0 10px;border-radius:4px;overflow:hidden}.bar span{display:grid;place-items:center;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden}
+.es{background:var(--field)}.sv{background:var(--red);color:var(--on)}
+#why{margin-top:14px}#why p+p{margin-top:8px}
+.note{color:var(--soft);font-size:14px;padding-bottom:32px}
+</style>
+<div class="w lab">
+<section><h2>Change the load</h2>
+<div class="s" style="--k:var(--blue)"><label for="pl"><span>Preload</span><output id="plo"></output></label><input type="range" id="pl" min="2" max="25" step="1" value="8"><small>Stress on the fibres at the end of diastole, set here by filling pressure</small></div>
+<div class="s" style="--k:var(--plum)"><label for="al"><span>Afterload</span><output id="alo"></output></label><input type="range" id="al" min="60" max="180" step="5" value="100"><small>The load the heart must eject against, set here by aortic pressure</small></div>
+<div class="s" style="--k:var(--red)"><label for="co"><span>Contractility</span><output id="coo"></output></label><input type="range" id="co" min="50" max="150" step="5" value="100"><small>Force at any given fibre length. It moves the systole curve itself</small></div>
+<div class="pre" id="pre"></div>
+</section>
+<section><h2>What the heart pumps</h2>
+<div class="big"><div><b id="sv"></b>mL stroke volume</div><div><b id="ef"></b>ejection fraction</div></div>
+<div id="bars"></div><div id="why" aria-live="polite"></div></section>
+</div>
+<div class="w"><p class="note">Teaching model with typical adult values, not patient data. It changes one factor at a time and leaves out reflexes and other compensation. The beat runs far slower than real life. The falling end of the systole curve comes from isolated muscle; a healthy heart in the body rarely reaches it.</p></div>
+<script>
+{
+const $=i=>document.getElementById(i),N={pl:8,al:100,co:100};
+let S={...N,t:0},on=!matchMedia('(prefers-reduced-motion:reduce)').matches,slow=false,last=0;
+const Pd=v=>.5*(Math.exp(.03*(v-20))-1),
+ Ps=(v,c)=>v<10?0:2.4*c*Math.sin(Math.PI/2*(v-10)/140),
+ lerp=(a,b,x)=>a+(b-a)*x,ez=x=>x*x*(3-2*x);
+function calc(s){
+ const ed=20+Math.log(s.pl/.5+1)/.03,m=2.4*s.co,r=s.al/m;
+ let es=r>=1?1e9:10+280/Math.PI*Math.asin(r);
+ const ej=ed-es>3;if(!ej)es=ed;
+ return{ed,es,ej,sv:ed-es,ef:(ed-es)/ed*100,open:ej?.85*s.al:Math.min(Ps(ed,s.co),s.al)};
+}
+const ejP=(s,x,v)=>Math.min(s.al*(.85*(1-x)+x+.6*x*(1-x)),Ps(v,s.co));
+function at(s,k,t){
+ const p=Math.floor(t)%4,x=ez(t-Math.floor(t));let v,P;
+ if(p==0){v=lerp(k.es,k.ed,x);P=Pd(v)}
+ else if(p==1){v=k.ed;P=lerp(s.pl,k.open,x)}
+ else if(p==2){v=lerp(k.ed,k.es,x);P=k.ej?ejP(s,x,v):k.open}
+ else{v=k.es;P=lerp(k.ej?s.al:k.open,Pd(k.es),x)}
+ return{p,x,v,P};
+}
+const T=[['Resting','Relaxed ventricle at the end of systole. The fibres are short and carry almost no load.','Filling: blood enters through the open mitral valve and the preload stretches the fibres. Tension barely rises.'],
+['Stretched','End of diastole. The fibres are at their longest for this beat, so preload is set. Systole has not begun.','Tension builds: both valves are shut, so pressure climbs steeply while the fibres stay the same length.'],
+['Tense','Tension now matches the afterload, but the fibres have not shortened yet. The aortic valve is about to open.','Ejection: the fibres shorten, lift the afterload and push blood into the aorta.'],
+['Contracted','End of systole. The fibres have shortened until they meet the systole curve, and ejection stops.','Relaxation: the aortic valve shuts and tension falls away with no change in volume.']];
+$('steps').innerHTML=T.map((x,i)=>`<button data-i="${i}"><b>${'abcd'[i]}</b>${x[0]}</button>`).join('');
+const R=[['Normal',8,100,100],['Extra filling',16,100,100],['Blood loss',2,75,100],['High aortic pressure',8,150,100],['Failing heart',20,100,50],['Exercise',11,115,150]];
+$('pre').innerHTML=R.map((r,i)=>`<button data-r="${i}">${r[0]}</button>`).join('');
+
+function muscle(k,q){
+ const L=v=>66+v*.75,l=L(q.v),hp=24+S.pl*.7,ha=26+S.al*.15,
+ yp=24+l+18,yb=yp+hp,low=24+L(k.ed)+18+hp+ha;
+ let ya=yb,pt=yb+ha;
+ if(q.p==1||q.p==2)pt=low;
+ if(q.p==3)pt=lerp(low,yb+ha,q.x);
+ if(!k.ej){ya=low-ha;pt=low}
+ const w=30*Math.sqrt(150/l),y0=24,y1=24+l,f=Math.min(1,q.P/200);
+ const sp=a=>`M150 ${y0}C${150+a*1.33} ${y0+l*.28} ${150+a*1.33} ${y0+l*.72} 150 ${y1}`;
+ const blk=(y,h,wd,c,t)=>`<rect x="${150-wd/2}" y="${y}" width="${wd}" height="${h}" rx="5" fill="${c}"/><text x="150" y="${y+h/2+6}" text-anchor="middle" font-size="19" style="fill:var(--on)">${t}</text>`;
+ $('mus').innerHTML=`<rect x="80" y="4" width="140" height="10" rx="2" fill="var(--ink)"/><path d="M150 12V28" stroke="var(--ink)" stroke-width="5"/>
+ <path d="${sp(w)}L150 ${y0}${sp(-w)}Z" fill="#b5293c"/><path d="${sp(w)}${sp(-w)}" fill="#ff3b30" opacity="${f*.75}"/>
+ ${[-.75,-.45,-.15,.15,.45,.75].map(a=>`<path d="${sp(w*a)}" fill="none" stroke="#ffd8cd" stroke-width="1.6" opacity=".7"/>`).join('')}
+ <path d="M150 ${y1-3}V${yp+2}" stroke="var(--ink)" stroke-width="5"/>
+ <rect x="138" y="${pt}" width="24" height="${Math.max(0,390-pt)}" fill="var(--line)"/><rect x="70" y="${pt}" width="160" height="12" rx="3" fill="var(--soft)"/>
+ ${blk(yp,hp,84,'var(--blue)','Preload')}${blk(ya,ha,112,'var(--plum)','Afterload')}`;
+}
+function heart(k,q){
+ const u=(q.v-40)/110,b=-28+48*u,h=88+66*u,B=175,W=22+8*(1-u),f=Math.min(1,q.P/200),
+ mi=q.p==0&&q.x>0&&q.x<1?1:0,ao=q.p==2&&k.ej&&q.x>0&&q.x<1?1:0;
+ const cav=(o,d)=>`M${100-o} ${B}C${100-o-b} ${B+h*.55} ${130-o*.6} ${B+h+d} 155 ${B+h+d}C${182+o*.6} ${B+h+d} ${220+o+b} ${B+h*.55} ${220+o} ${B}Z`;
+ const leaf=(x,l,dir,a)=>{const r=a*Math.PI/180;return`<path d="M${x} ${B-2}L${x+dir*l*Math.cos(r)} ${B-2+l*Math.sin(r)}" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>`};
+ const fl=(d,o)=>`<path d="${d}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 16" stroke-dashoffset="${-q.x*110}" opacity="${o}"/>`;
+ $('hrt').innerHTML=`<path d="M122 ${B}V90C122 25 42 25 42 90V150" fill="none" stroke="#8e1526" stroke-width="52"/><path d="M122 ${B}V90C122 25 42 25 42 90V151" fill="none" stroke="#e8475a" stroke-width="38"/>
+ <ellipse cx="193" cy="124" rx="${60-6*(q.p==0?q.x:1-q.p/3)}" ry="54" fill="#8e1526"/><ellipse cx="193" cy="126" rx="45" ry="43" fill="#e8475a"/>
+ <path d="${cav(W,W)}" fill="#8e1526"/><path d="${cav(W,W)}" fill="#ff3b30" opacity="${f*.6}"/>
+ <path d="${cav(0,0)}" fill="#e8475a"/><rect x="103" y="${B-14}" width="38" height="18" fill="#e8475a"/><rect x="156" y="${B-22}" width="58" height="26" fill="#e8475a"/>
+ ${fl(`M185 95V${B+h*.6}`,mi)}${fl(`M160 ${B+h*.75}C140 ${B+h*.4} 122 ${B+20} 122 ${B-10}V90C122 25 42 25 42 90V146`,ao)}
+ ${leaf(155,29,1,mi*68)}${leaf(215,29,-1,mi*68)}${leaf(103,18,1,-ao*70)}${leaf(141,18,-1,-ao*70)}
+ <text x="193" y="${mi?82:126}" text-anchor="middle" font-size="20" style="fill:#fff" opacity="${mi?0:1}">Atrium</text>
+ <text x="12" y="172" font-size="20">Aorta</text>
+ <text x="155" y="${B+h*.62}" text-anchor="middle" font-size="22" style="fill:#fff" opacity="${mi||ao?0:1}">${Math.round(q.v)} mL</text>
+ <text x="140" y="384" text-anchor="middle" font-size="20">${q.p==0&&q.x>0?'Mitral valve open':q.p==2&&k.ej&&q.x>0?'Aortic valve open':'Both valves shut'}</text>`;
+}
+function graph(k,q){
+ const g=$('gr'),w=g.clientWidth||400,H=g.clientHeight||320,l=40,r=12,tp=12,bt=48,ym=290,
+ X=v=>l+v/190*(w-l-r),Y=p=>H-bt-p/ym*(H-bt-tp),
+ cu=(f,a,b)=>{let d='';for(let v=a;v<=b;v+=2)d+=(d?'L':'M')+X(v).toFixed(1)+' '+Y(f(v)).toFixed(1);return d},
+ loop=(s,k)=>{let d='';for(let t=0;t<4;t+=.05){const z=at(s,k,t);d+=(d?'L':'M')+X(z.v).toFixed(1)+' '+Y(z.P).toFixed(1)}return d+'Z'},
+ pts=[[k.es,Pd(k.es),12,-8],[k.ed,S.pl,8,-8],[k.ed,k.ej?.85*S.al:k.open,10,4],[k.es,k.ej?S.al:k.open,-18,-6]];
+ const moved=S.pl!=N.pl||S.al!=N.al||S.co!=N.co;
+ g.setAttribute('viewBox',`0 0 ${w} ${H}`);
+ g.innerHTML=`<rect x="${l}" y="${tp}" width="${w-l-r}" height="${H-bt-tp}" fill="var(--bg)"/>
+ ${[0,100,200].map(p=>`<text x="${l-6}" y="${Y(p)+5}" text-anchor="end" font-size="13">${p}</text><path d="M${l} ${Y(p)}H${w-r}" stroke="var(--line)" opacity=".6"/>`).join('')}
+ ${[50,100,150].map(v=>`<text x="${X(v)}" y="${H-bt+17}" text-anchor="middle" font-size="13">${v}</text>`).join('')}
+ <text x="${(l+w)/2}" y="${H-8}" text-anchor="middle" font-size="14">Ventricular volume, or fibre length (mL)</text>
+ <text x="${l+8}" y="${tp+18}" font-size="14">Pressure (mmHg)</text>
+ ${moved?`<path d="${loop(N,calc(N))}" fill="none" stroke="var(--soft)" stroke-width="2" stroke-dasharray="4 5"/>`:''}
+ <path d="${loop(S,k)}" fill="var(--red)" fill-opacity=".14" stroke="var(--ink)" stroke-width="2.5"/>
+ <clipPath id="cl"><rect x="${l}" y="${tp}" width="${w-l-r}" height="${H-bt-tp+4}"/></clipPath><path clip-path="url(#cl)" d="${cu(v=>Ps(v,S.co),10,184)}" fill="none" stroke="var(--red)" stroke-width="3.5"/>
+ <path d="${cu(Pd,20,168)}" fill="none" stroke="var(--blue)" stroke-width="3.5"/>
+ <text x="${w-r-6}" y="${Math.max(tp+20,Y(Ps(158,S.co))-10)}" text-anchor="end" font-size="15" style="fill:var(--red)">Systole</text>
+ <text x="${w-r-6}" y="${Y(48)}" text-anchor="end" font-size="15" style="fill:var(--blue)">Diastole</text>
+ ${pts.map((p,i)=>!k.ej&&(i==0||i==3)?'':`<text x="${X(p[0])+p[2]}" y="${Y(p[1])+p[3]}" font-size="19" style="font-weight:800">${'abcd'[i]}</text>`).join('')}
+ <circle cx="${X(q.v)}" cy="${Y(q.P)}" r="8" fill="var(--red)" stroke="var(--bg)" stroke-width="3"/>`;
+}
+let shown='';
+function draw(){
+ const k=calc(S),q=at(S,k,S.t);muscle(k,q);heart(k,q);graph(k,q);
+ const still=q.x==0;let c=T[q.p][still?1:2];
+ if(!k.ej&&q.p>=1)c=q.p==1?'Tension builds, but it cannot reach the afterload.':'The aortic valve never opens. The fibres pull without shortening, so no blood leaves.';
+ if(c!=shown){shown=$('cap').textContent=c;document.querySelectorAll('#steps button').forEach((b,i)=>b.setAttribute('aria-pressed',i==q.p))}
+}
+function info(){
+ const k=calc(S),n=calc(N),d=Math.round(k.sv)-Math.round(n.sv);
+ $('pl').value=S.pl;$('al').value=S.al;$('co').value=S.co;
+ $('plo').textContent=S.pl+' mmHg';$('alo').textContent=S.al+' mmHg';$('coo').textContent=S.co+'% of normal';
+ $('sv').textContent=Math.round(k.sv);$('ef').textContent=Math.round(k.ef)+'%';
+ const moved=S.pl!=N.pl||S.al!=N.al||S.co!=N.co;
+ const bar=(t,z)=>`<div>${t}: filled to ${Math.round(z.ed)} mL</div><div class="bar" style="width:${z.ed/155*100}%"><span class="es" style="width:${z.es/z.ed*100}%">${Math.round(z.es)} left behind</span><span class="sv" style="width:${z.sv/z.ed*100}%">${z.sv>22?Math.round(z.sv)+' ejected':''}</span></div>`;
+ $('bars').innerHTML=(moved?bar('Now',k):'')+bar('Normal',n);
+ const o=[];
+ if(S.pl>N.pl)o.push('More preload stretches the fibres further, so b and c move right. The stretched fibres contract harder, which raises stroke volume.');
+ if(S.pl<N.pl)o.push('Less preload leaves the fibres short, so b and c move left. There is less stretch to work with, which lowers stroke volume.');
+ if(S.al>N.al)o.push('More afterload uses up tension just to open the aortic valve. The fibres shorten less, so d moves right and stroke volume falls.');
+ if(S.al<N.al)o.push('Less afterload lets the fibres shorten further, so d moves left and stroke volume rises.');
+ if(S.co>N.co)o.push('Higher contractility lifts the systole curve, so the ventricle empties further from the same stretch.');
+ if(S.co<N.co)o.push('Lower contractility flattens the systole curve, so more blood is left behind at the end of systole.');
+ if(!k.ej)o.push('Here the ventricle cannot beat the afterload, so nothing is ejected.');
+ $('why').innerHTML=o.length?`<p><b>${d?`${Math.abs(d)} mL ${d>0?'more':'less'} than normal per beat.`:'Same stroke volume as normal.'}</b></p>`+o.map(x=>`<p>${x}</p>`).join(''):'<p>Move a slider or pick a situation. The normal loop stays on the graph as a dashed line for comparison.</p>';
+ document.querySelectorAll('#pre button').forEach((b,i)=>b.setAttribute('aria-pressed',R[i][1]==S.pl&&R[i][2]==S.al&&R[i][3]==S.co));
+ draw();
+}
+const pl=()=>{$('play').textContent=on?'Pause':'Play'};
+for(const i of['pl','al','co'])$(i).addEventListener('input',e=>{S[i]=+e.target.value;info()});
+$('steps').onclick=e=>{const b=e.target.closest('button');if(b){on=false;S.t=+b.dataset.i;pl();draw()}};
+$('pre').onclick=e=>{const b=e.target.closest('button');if(b){const r=R[b.dataset.r];S.pl=r[1];S.al=r[2];S.co=r[3];info()}};
+$('play').onclick=()=>{on=!on;pl()};
+$('slow').onclick=e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',slow)};
+function tick(n){const dt=Math.min(60,n-last);last=n;if(on){S.t=(S.t+dt/(slow?3600:1500))%4;draw()}requestAnimationFrame(tick)}
+const ro=new ResizeObserver(draw);
+function start(d){if(d&&d.pl)S={...S,...d};pl();info();ro.observe($('gr'));requestAnimationFrame(tick)}
+const h=window.claude?.hot;h?.snapshot?.(()=>S);
+h?.ready?h.ready(start):start(h?.data);
+}
+</script></body></html>
